@@ -1,6 +1,7 @@
 #!/bin/sh
-# Regenerate the committed code proxies from firmware/ — the local equivalent of
-# the shipped `code-proxies` GitHub action.
+# Render the code-proxy layer from firmware/ — the local equivalent of the
+# shipped `code-proxies` GitHub action. The layer is not committed (see
+# .gitignore); every check that expects it must render it first.
 #
 # Usage: scripts/import-code.sh [out-dir]     (default: the committed tree)
 set -eu

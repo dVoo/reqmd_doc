@@ -1,9 +1,10 @@
 // Web shooter firmware — nozzle pressure regulator.
 //
 // Doc comments here carry `reqmd:trace` directives, so reqmd-code links each
-// symbol to the software requirement that specifies it. The generated proxy
-// pages under requirements/03-software/code/ are committed; CI regenerates them
-// and fails if they drift from this source.
+// symbol to the software requirement that specifies it. The proxy pages under
+// requirements/03-software/code/ are built at run time from this source
+// (scripts/import-code.sh locally, the code-proxies action in CI); nothing
+// generated is committed.
 
 #include <stdint.h>
 

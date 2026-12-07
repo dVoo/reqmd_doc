@@ -1,16 +1,19 @@
 # reqmd CI for this demo tree.
 #
-# Five jobs, each demonstrating one way to use the shipped reqmd blocks
-# (all pinned to the same release tag):
+# Nothing generated is committed: the code-proxy layer and the CTRF report are
+# built at the start of every job that needs them, so a fresh clone holds only
+# authored requirements, schemas, firmware and review records.
 #
-#   check     reusable workflow  — the validation gate
-#   proxies   live import        — regenerate code proxies, fail on drift
-#   variants  setup action + CLI — one tree, two shooter models
-#   verdicts  setup action + CLI — bench harness → CTRF → verdict checks
-#   report    composite action   — sticky PR comment with the semantic diff
+#   check     code-proxies + CLI  — the validation gate
+#   variants  code-proxies + CLI  — one tree, two shooter models
+#   verdicts  code-proxies + CLI  — bench harness → CTRF → verdict checks
+#   report    code-proxies + pr-report action — sticky PR comment + diff
+#   pages     code-proxies + CLI  — HTML export with verdict chips
 #
-# No job builds reqmd: every binary is a checksum-verified release asset.
-# Pin the tag, never a branch.
+# The reusable `check.yml` is deliberately not used: a called workflow owns its
+# own checkout and runs `reqmd check` as its first tool, so it cannot render the
+# code layer first — upstream documents exactly this limit. Everything else is
+# a shipped block or the plain CLI, all pinned to the same release tag.
 
 name: Requirements
 
@@ -23,62 +26,37 @@ permissions:
   contents: read
 
 jobs:
-  # The gate: checkout, install, `reqmd check requirements --strict`, a step
-  # summary that survives a failure, and a job status that is reqmd's own exit
-  # code (0 valid, 1 validation error, 2 parse error).
+  # The gate. `code-proxies` installs reqmd, reqmd-code and reqmd-import
+  # (through setup) and renders firmware/ into the tree, so the check that
+  # follows sees the code layer; then plain `reqmd check --strict` decides the
+  # job status with its own exit code (0 valid, 1 validation error, 2 parse).
   check:
-    uses: dVoo/reqmd/.github/workflows/check.yml@v0.5-alpha
-    with:
-      dir: requirements
-      strict: true
-      upload-report: true
-
-  # The import pipeline, live. The shipped `code-proxies` action installs the
-  # tools it needs, extracts firmware/ and renders the proxy documents — into an
-  # empty scratch directory here, so the result is compared with the committed
-  # tree instead of committed a second time.
-  proxies:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
 
-      # reqmd-import never deletes, so a scratch tree left by an earlier run
-      # would keep a deleted source package's page and the diff would pass.
-      - name: Clear the scratch tree
-        run: rm -rf build/code-proxies
-
       - uses: dVoo/reqmd/.github/actions/code-proxies@v0.5-alpha
-        id: proxies
         with:
           src: firmware
           # Must stay named `code`: reqmd-import stamps the basename of its
-          # `-o` into the generated schemas as `imported-from:`.
-          out: build/code-proxies/code
+          # `-o` into the generated schemas as `imported-from:`. The directory
+          # is gitignored, so every job renders it fresh.
+          out: requirements/03-software/code
           id-prefix: CODE-
           # No C unit tests to link to, so say so instead of relying on it.
           link-tests: 'false'
 
-      # Compare the whole tree, so an edited file and a deleted source package
-      # both fail.
-      - name: Compare with the committed proxies
-        run: |
-          set -euo pipefail
-          scratch='${{ steps.proxies.outputs.out }}'
-          if ! diff -ru requirements/03-software/code "$scratch"; then
-            echo "::error::generated code proxies are stale" >&2
-            echo "::error::regenerate them with: scripts/import-code.sh" >&2
-            exit 1
-          fi
+      - name: Validate the tree
+        run: reqmd check requirements --strict
 
   # Two shooter models, one tree. `--filter` selects the requirements that
   # apply to the model (an absent `variant` means "all models"), and
-  # `--disjoint-check variant` rejects any trace link whose ends name no model
-  # in common. The gate exposes `filter:` but not `--disjoint-check`, so this
-  # job uses the setup action plus the raw CLI. Each leg also checks that its
-  # filter really narrowed the tree, so a renamed `variant` attribute cannot
-  # turn the leg into a silent copy of the plain gate.
+  # `--disjoint-check variant` rejects a trace link whose ends name no model in
+  # common. Each leg also checks that its filter really narrowed the tree, so a
+  # renamed `variant` attribute cannot turn the leg into a silent copy of the
+  # plain gate.
   variants:
     runs-on: ubuntu-latest
     strategy:
@@ -90,7 +68,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: dVoo/reqmd/.github/actions/setup@v0.5-alpha
+      - uses: dVoo/reqmd/.github/actions/code-proxies@v0.5-alpha
+        with:
+          src: firmware
+          out: requirements/03-software/code
+          id-prefix: CODE-
+          link-tests: 'false'
 
       - name: Check the ${{ matrix.variant }} configuration
         env:
@@ -106,8 +89,8 @@ jobs:
           reqmd check requirements --strict --json > "${tmp}/all.json"
           # The filter must select something, and strictly fewer requirements
           # than the whole tree: a filter that matches everything (a renamed or
-          # dropped `variant` attribute) would make this leg look green while
-          # testing nothing the plain gate does not already test.
+          # dropped `variant` attribute) would look green while testing nothing
+          # the plain gate does not already test.
           selected=$(jq '.summary.total' "${tmp}/selected.json")
           total=$(jq '.summary.total' "${tmp}/all.json")
           if [ "$selected" -eq 0 ] || [ "$selected" -ge "$total" ]; then
@@ -116,11 +99,9 @@ jobs:
             exit 1
           fi
 
-  # Verification verdicts. The bench harness writes CTRF, reqmd rolls the
-  # results up onto the measures and fails the job on a failing verdict. The
-  # reusable gate takes `results:` but cannot run the bench harness that
-  # produces them, so this job runs the harness and then checks; on pull
-  # requests the `report` job does the same thing.
+  # Verification verdicts. The bench harness writes CTRF (gitignored), and
+  # reqmd rolls the results up onto the measures and fails the job on a failing
+  # verdict. On pull requests the `report` job does the same before commenting.
   verdicts:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -129,7 +110,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: dVoo/reqmd/.github/actions/setup@v0.5-alpha
+      - uses: dVoo/reqmd/.github/actions/code-proxies@v0.5-alpha
+        with:
+          src: firmware
+          out: requirements/03-software/code
+          id-prefix: CODE-
+          link-tests: 'false'
 
       - name: Run the bench harness
         run: |
@@ -142,9 +128,10 @@ jobs:
             --results reviews \
             --results test-results/bench-tests.ctrf.json
 
-  # Human-readable pull-request diff: same check plus `reqmd baseline diff`
-  # against the PR base commit, rendered as one sticky comment. It runs the
-  # bench harness first so the comment carries verdicts too.
+  # Human-readable pull-request diff: the same check plus `reqmd baseline diff`
+  # against the PR base commit, rendered as one sticky comment. The generated
+  # code layer exists only in this worktree, so the diff compares the authored
+  # requirements of the two refs — the layer is not in either.
   report:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -158,6 +145,13 @@ jobs:
           # clone. It never pushes, so no credentials are needed.
           fetch-depth: 0
           persist-credentials: false
+
+      - uses: dVoo/reqmd/.github/actions/code-proxies@v0.5-alpha
+        with:
+          src: firmware
+          out: requirements/03-software/code
+          id-prefix: CODE-
+          link-tests: 'false'
 
       - name: Run the bench harness
         run: |

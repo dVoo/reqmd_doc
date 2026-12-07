@@ -1,12 +1,11 @@
-# Publish the HTML export to GitHub Pages with the shipped reusable workflow.
+# Publish the HTML export to GitHub Pages — with verdicts and the code layer.
 #
-# It builds (checkout, install, `reqmd export html`) and deploys in two jobs,
-# owns its own checkout, and skips the deploy on pull requests.
-#
-# The shipped workflow does not pass `--results`, so the published pages carry
-# no verdict chips. To publish verdicts too, replace the `uses:` below with a
-# job that installs via `dVoo/reqmd/.github/actions/setup` and runs
-# `reqmd export html requirements --results reviews -o _site`.
+# Written out by hand instead of calling the shipped reusable workflow for two
+# reasons: that workflow has no `results:` input (so a site it publishes has no
+# verdict chips), and it cannot run the steps before the export. Here the job
+# renders the code-proxy layer from firmware/ and runs the bench harness first,
+# so the published pages contain the generated code requirements and a `pass`
+# chip on every verified requirement card.
 #
 # Prerequisite: Settings → Pages → Source = "GitHub Actions".
 
@@ -21,14 +20,78 @@ permissions:
   contents: read
 
 jobs:
-  pages:
-    uses: dVoo/reqmd/.github/workflows/pages.yml@v0.5-alpha
-    # The caller grants everything the called workflow's jobs declare; a callee
-    # can never use more than this.
+  build:
+    name: Build Pages artifact
+    runs-on: ubuntu-latest
     permissions:
       contents: read
+      # Required by actions/configure-pages on private repositories.
+      pages: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # Nothing here pushes; keep the token out of .git/config.
+          persist-credentials: false
+
+      # Renders requirements/03-software/code from firmware/ (gitignored, so it
+      # does not exist in the clone) and leaves the three binaries on PATH.
+      - uses: dVoo/reqmd/.github/actions/code-proxies@v0.5-alpha
+        with:
+          src: firmware
+          out: requirements/03-software/code
+          id-prefix: CODE-
+          link-tests: 'false'
+
+      # The automated half of the verdicts. `test-results/` is gitignored, so
+      # the report has to be produced here, not read from the tree.
+      - name: Run the bench harness
+        run: |
+          set -euo pipefail
+          python3 bench/bench.py -o test-results/bench-tests.ctrf.json
+
+      - name: Export with automated and manual results
+        run: |
+          set -euo pipefail
+          reqmd export html requirements \
+            --results reviews \
+            --results test-results/bench-tests.ctrf.json \
+            -o _site
+          if [ ! -f _site/index.html ]; then
+            echo "::error::no index.html in _site; the export is empty" >&2
+            exit 1
+          fi
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy to Pages
+    needs: build
+    # Never publish from a pull_request run: on same-repo PRs the job token can
+    # write, so an unguarded deploy would let any branch pusher replace the
+    # repository's site with the PR's tree. `!cancelled()` keeps a cancelled run
+    # from deploying.
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    permissions:
       pages: write
+      # Required by actions/deploy-pages to mint the Pages OIDC token.
       id-token: write
-    with:
-      dir: requirements
-      output: _site
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    # On the deploy job, not the workflow, and never cancelled mid-flight:
+    # replacing an in-flight deployment is worse than queueing behind it.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -11,6 +11,12 @@ artifact. `reqmd check` validates them against per-directory JSON Schemas,
 builds the trace graph, and reports coverage, version-pin, variant, and verdict
 findings.
 
+Git holds the authored half only. `requirements/03-software/code/` is rendered
+from `firmware/` and `test-results/` is written by the bench harness; both are
+gitignored, and both are rebuilt in the run that needs them — a check, a
+publish, a PR diff. There is no generated file to be out of date, because there
+is no committed generated file.
+
 ## Layout
 
 ```text
@@ -25,7 +31,7 @@ requirements/                  # the spec tree — the only source of truth
 ├── 03-software/
 │   ├── schema.yaml            # level: software-requirements (SW-)
 │   ├── firmware.md            # what the firmware must do
-│   └── code/                  # GENERATED proxies, one dir per C package
+│   └── code/                  # GENERATED, gitignored: one dir per C package
 │       ├── schema.yaml        # level: imported-requirements
 │       └── <pkg>/{schema.yaml,package.md}
 └── 04-tests/
@@ -35,41 +41,67 @@ firmware/                      # the C the proxies are extracted from
 scripts/import-code.sh         # reqmd-code -> reqmd-import, runnable anywhere
 bench/bench.py                 # stands in for the bench rig, writes CTRF
 reviews/                       # manual verification results (VR-), with evidence
-test-results/                  # written by bench/bench.py (gitignored)
+test-results/                  # GENERATED, gitignored: CTRF from bench/bench.py
 .github/workflows/
-├── requirements.yml           # the shipped reqmd blocks, wired up
-└── pages.yml                  # publish the HTML export
+├── requirements.yml           # four jobs: check, variants, verdicts, report
+└── pages.yml                  # build + deploy the published export
 ```
 
-46 requirements across 8 documents (the three `code/` package pages included),
-0 findings under `--strict` — 42 under the Mark II filter and 43 under Mark I.
+The tree has two honest counts, and the difference is the point: a clone holds
+**29 requirements across 4 documents**, and after the layer is rendered it
+holds **46 across 8** (the three `code/` package pages and their schema
+included), green under `--strict`: 46 unfiltered, 43 under the Mark I filter,
+42 under Mark II. Without the layer the strict gate fails with six
+`unknown coverage source: "imported-requirements"` warnings: the software
+requirements expect coverage from a level that is not on disk yet. That is a
+missing build step, not a broken spec.
 
 ## Run it
 
-```sh
-# The bench harness, so verdict checks have automated results to load.
-python3 bench/bench.py -o test-results/bench-tests.ctrf.json
+The three tools are one pipeline and ship in one release, so put them all on
+`PATH` before anything else — `reqmd`, `reqmd-code`, `reqmd-import`, either
+from the release assets or with `go install`. The render script is the local
+equivalent of the shipped GitHub action: same two binaries, same order.
 
-# The gate: schema, trace graph, coverage, and verdicts.
+```sh
+# 1. Render the code-proxy layer from firmware/. Gitignored, so a fresh
+#    clone does not have it, and every check below expects it.
+scripts/import-code.sh
+
+# 2. The bench harness, so verdict checks have automated results to load.
+python3 bench/bench.py --strict -o test-results/bench-tests.ctrf.json
+
+# 3. The four check modes.
+#    a. The gate: schema, trace graph, coverage, and verdicts.
 reqmd check requirements --strict \
   --results reviews \
   --results test-results/bench-tests.ctrf.json
 
-# One model at a time (see "One tree, two shooter models").
+#    b. The same tree without result sources: attributes, traces, coverage.
+reqmd check requirements --strict
+
+#    c. One model at a time (see "One tree, two shooter models").
+reqmd check requirements --strict --disjoint-check variant \
+  --filter 'variant == nil or "Mark I" in variant'
 reqmd check requirements --strict --disjoint-check variant \
   --filter 'variant == nil or "Mark II" in variant'
 
-# Everything the gate sees, and the attribute breakdown.
+# 4. Everything the gate sees, and the attribute breakdown.
 reqmd ls requirements
 reqmd stats requirements
 
-# A browsable, self-contained report (verdict chips included).
+# 5. A browsable, self-contained report (verdict chips included).
 reqmd export html requirements \
   --results reviews --results test-results/bench-tests.ctrf.json -o html-out
 
-# Live preview while editing.
+# 6. Live preview while editing.
 reqmd serve requirements
 ```
+
+Step 1 is not optional and comes first on purpose. Skip it and the first check
+(3a or 3b) prints six warnings and exits 1; run it and the same commands exit
+0. A reader who copies the first command should see the clean tree, not six
+warnings that look like a broken demo.
 
 ## One base schema, four leaves
 
@@ -151,7 +183,7 @@ reqmd check requirements --strict --disjoint-check variant \
 - The filter prunes the tree to one model, and coverage is filter-aware: a
   filtered-out requirement neither requires nor provides coverage, so the Mark I
   run does not complain that no Mark II software traces to `SYS-006`. The strict
-  gate therefore passes at 42 requirements for Mark II and 43 for Mark I,
+  gate therefore passes at 43 requirements for Mark I and 42 for Mark II,
   against 46 unfiltered.
 - `--disjoint-check variant` rejects a trace link whose two ends name no model in
   common. Wire `TST-008` (Mark I) to `SYS-006` (Mark II) and the gate fails with
@@ -175,7 +207,7 @@ requirement is what covers it:
 void regulator_tick(regulator_t *r, uint32_t now_ms)
 ```
 
-Regenerate the committed proxies with the shipped import tools:
+Render the layer with the shipped import tools:
 
 ```sh
 scripts/import-code.sh
@@ -192,72 +224,76 @@ reqmd-import "$bundle" -o requirements/03-software/code
 ```
 
 Both are release binaries, so both have to be on `PATH` — CI gets them from
-setup, a local checkout from the release assets.
+the action, a local checkout from the release assets.
 
 `reqmd-import` renders the bundle's level as-is, and this tree is built for
 that: the generated documents declare `level: imported-requirements`, which is
 the coverage token `03-software/schema.yaml` expects.
 
-What that buys:
+The output directory is a *view* of `firmware/`, not a cache. It is produced
+fresh in every job and in every local run that needs it, and it is in
+`.gitignore`, so the clone has no page that can be wrong and there is no
+committed copy to compare against:
 
-- 17 generated proxy requirements across three package pages, each carrying
-  `x-reqmd.source-file`, `x-reqmd.source-line`, and `x-reqmd.symbol-kind`. Seven
-  of them implement a software requirement and carry its `trace:`; the other 10
-  are constants and typedefs and are `trace: []`, because a proxy has nothing to
-  trace *to*. IDs hash `(package, symbol)`, so moving a symbol down a file keeps
-  its ID and its link.
+- 17 generated proxy requirements across three package pages (`limiter`,
+  `regulator`, `retraction`), each carrying `x-reqmd.source-file`,
+  `x-reqmd.source-line`, and `x-reqmd.symbol-kind`. Seven of them implement a
+  software requirement and carry its `trace:`; the other 10 are constants and
+  typedefs and are `trace: []`, because a proxy has nothing to trace *to*. IDs
+  hash `(package, symbol)`, so moving a symbol down a file keeps its ID and its
+  link.
 - `requirements/03-software/schema.yaml` expects coverage from
-  `imported-requirements`, so **deleting or renaming the last symbol that
-  implements a software requirement breaks the gate**: regenerate, and that
-  requirement reports a `no upstream trace` warning naming itself, which
-  `--strict` turns into a failure. That is the whole point: the trace is
-  checkable, not decorative.
+  `imported-requirements`, so **deleting the last symbol that implements a
+  software requirement breaks the gate**: render, and that requirement reports
+  `no upstream trace: no approved requirement from "imported-requirements"
+  traces to this item`, which `--strict` turns into a failure. Delete
+  `load_limit_apply` from `firmware/limiter.c`, then run the render and the
+  plain `--strict` check from "Run it": the tree drops to 45 requirements and
+  `SW-002` is the finding. That is the whole point: the link is checkable, not
+  decorative.
+- A deleted `.c` file needs no special handling. The renderer writes but never
+  deletes, so it *would* leave a stale page behind — except that the tree starts
+  without one: the directory is gitignored, and the render that runs in a job
+  sees no previous output. Delete `firmware/limiter.c`, render into a tree with
+  no `code/`, and `limiter/` simply is not there (42 requirements, 7
+  documents). Locally, where the previous render is still on disk, delete the
+  package directory by hand before re-rendering; the script says so too.
 - `imported-from` in the generated schemas records only the **basename** of the
   `-o` directory, so the last segment has to stay `code`; any other name changes
-  every generated schema and trips the drift check. `reqmd-import` never
-  overwrites a hand-authored file, and writes **0 files** when the output is
-  already current.
-- That second run writing 0 files is what makes the CI drift check possible
-  (next section).
+  every generated schema. `reqmd-import` never overwrites a file that lacks its
+  `<!-- reqmd: generated -->` marker, and writes **0 files** when the output is
+  already current, so rendering twice costs nothing.
 
 ### Is the import live in the pipeline?
 
-Yes, and it is one shipped block: `dVoo/reqmd/.github/actions/code-proxies`
-runs `reqmd-code` over the source root, renders the bundle with `reqmd-import`,
-and leaves the generated documents where the `reqmd check` that follows reads
-them. `reqmd-code` is a tree-sitter extractor (no model, no network) and
-`reqmd-import` is a pure renderer; both ship in the same release as `reqmd`, and
-the action calls the setup action itself to install them. So the pipeline never
-trusts a stale generated page: a PR that edits a `.c` file without regenerating
-fails.
-
-The demo commits the generated pages, like reqmd's own repository does, because
-they are the browseable half of the trace graph. That makes the CI job a
-**freshness check** rather than the generator of record:
+Yes, and it is a step, not a check. One shipped block does it:
+`dVoo/reqmd/.github/actions/code-proxies` runs `reqmd-code` over the source
+root, renders the bundle with `reqmd-import`, and leaves the generated
+documents exactly where the `reqmd check` that follows reads them.
 
 ```yaml
 - uses: dVoo/reqmd/.github/actions/code-proxies@v0.5-alpha
   with:
     src: firmware
-    out: build/code-proxies/code        # scratch: not the committed tree
+    out: requirements/03-software/code
     id-prefix: CODE-
     link-tests: 'false'
 ```
 
-The final segment of `out` is `code` on purpose: that basename is what
-`imported-from` records in the rendered schemas, so a scratch render only
-matches the committed tree if it ends the same way.
+`reqmd-code` is a tree-sitter extractor (no model, no network) and
+`reqmd-import` is a pure renderer; both ship in the same release as `reqmd`, and
+the action calls the setup action itself to install all three. So a job that
+uses it needs no separate setup step, and the check that follows never reads a
+page from another commit.
 
-Committing the generated layer is a deliberate trade-off: the shipped
-reusable workflows own their checkout (a pre-step is impossible), `baseline
-diff` and `pr-report` see only what is committed, and `git clone && reqmd
-check` has to work with no toolchain. A large repository can do the opposite
-and generate the layer at run time with the same action.
-
-The step after the render is a `diff -ru` against the committed tree, and
-comparing the whole tree is what catches an edited `.c` file *and* a deleted
-`.c` package: the renderer writes but never deletes, so regenerating in place
-would leave the stale page behind and report a clean tree.
+Generating instead of committing is a trade-off taken deliberately here. A
+committed layer is browsable with no toolchain and makes `git clone && reqmd
+check` work out of the box; the cost is a second source of truth that can
+disagree with `firmware/`, which is exactly the failure a demo should not have.
+This tree pays the other way: one action step per job, and the check is always
+looking at the code that is in the worktree. What the demo does not lose is the
+review workflow — `baseline diff` and `pr-report` still work, because they
+compare authored requirements across two refs and the layer is in neither.
 
 ## Version pins: what "verified against" means
 
@@ -294,6 +330,16 @@ four are manual, which is where the two result sources come from:
 | `bench/bench.py` → `test-results/bench-tests.ctrf.json` | `TST-001`, `TST-002`, `TST-003`, `TST-007`, `TST-009` — the five bench runs |
 | `reviews/results.md` | `TST-004` inspection, `TST-005` demonstration, `TST-006` review, `TST-008` Mark I inspection |
 
+Only one of those two files is in git. The CTRF report is build output: the
+harness writes it in the job (or the local run) that consumes it, and
+`test-results/` is gitignored, so a failed measurement cannot be papered over by
+an older committed report. The manual results in `reviews/` are committed on
+purpose, and that is the one exception to "generated files stay out of git":
+`VR-001` … `VR-004` are signed records — who verified what, when, against which
+measure revision, with an evidence path — and no command regenerates them.
+Deleting them and re-running the harness produces nothing, so committing them is
+the only way they survive.
+
 - The harness emits CTRF with `extra.x-reqmd.id` per test, pinned to the measure
   revision it ran against (`TST-001~1`), and exits non-zero on a failed
   measurement with `--strict`. The measurements are constants: it stands in for
@@ -316,28 +362,41 @@ four are manual, which is where the two result sources come from:
   with the CTRF report loaded too.
 - `verify` is the method the author planned, not a result: `missing-verdict`
   (WARNING) and `failing-verdict` (ERROR) only run when `--results` is supplied,
-  which is why every CI job that gates on verdicts passes the same two paths the
-  local command does.
+  which is why every CI job that gates on verdicts runs the harness first and
+  passes the same two paths the local command does.
 
 ## CI
 
-`.github/workflows/requirements.yml` has five jobs, each one shape of the
-shipped reqmd surface. Every reqmd block in it is pinned to the same release
-tag, `@v0.5-alpha` — no commits, no branches.
+`.github/workflows/requirements.yml` has four jobs, each one shape of the
+shipped reqmd surface. All four start from the authored tree, render the code
+layer, and then ask a different question; every reqmd block is pinned to the
+same release tag, `@v0.5-alpha` — no commits, no branches.
 
-| Job | Block | What it proves |
+| Job | Shape | What it proves |
 | --- | --- | --- |
-| `check` | `workflows/check.yml` (reusable) | every PR, and every push to `main`: strict gate, step summary, exit code 0/1/2 |
-| `proxies` | `actions/code-proxies` + `diff -ru` | the committed proxies match a live render of `firmware/` |
-| `variants` | `actions/setup` + raw CLI | both shooter models pass `--filter` and `--disjoint-check` |
-| `verdicts` | `actions/setup` + raw CLI | bench harness → CTRF → `--results`, on push to `main` |
-| `report` | `actions/pr-report` (composite) | one sticky PR comment with the semantic diff and the verdicts |
+| `check` | `actions/code-proxies` + raw CLI | every PR and every push to `main`: the strict gate over the rendered tree, job status from the exit code (0/1/2) |
+| `variants` | `actions/code-proxies` + raw CLI, matrix | both shooter models pass `--filter` and `--disjoint-check variant`, and each filter really prunes |
+| `verdicts` | `actions/code-proxies` + bench + CLI | push to `main`: the harness produces CTRF, `--results` turns it into verdicts, a failing measurement fails the job |
+| `report` | `actions/code-proxies` + bench + `pr-report` | pull requests: one sticky comment with the semantic diff and the verdicts |
 
-Two guards keep those jobs honest. `proxies` clears `build/code-proxies` before
-the action, because `reqmd-import` never deletes and a stale scratch page would
-hide a deleted source package. `variants` also runs the unfiltered gate and
-asserts its filtered total is strictly smaller, because a filter that matched
-everything would turn the job into a second copy of `check`.
+Jobs do not share a worktree, so all four render the layer themselves. That
+repetition is what generating-at-run-time costs, and three C files make it
+cheap: each job checks out authored content, renders, and checks, with no cache
+that could be stale.
+
+`variants` also runs the unfiltered gate and asserts that its filtered total is
+nonzero and strictly smaller. A filter that matched everything — after a
+renamed or dropped `variant` attribute, say — would look green while testing
+nothing, turning the matrix leg into a second copy of `check`. Comparing the
+totals is what makes the leg mean something.
+
+The reusable `workflows/check.yml` is deliberately not used. A called workflow
+owns its checkout and runs `reqmd check` as its first tool, so it cannot render
+the layer first — the generated documents would be missing and the gate would
+report the six coverage warnings. That is upstream's documented limit of the
+reusable block, not an oversight here: the calling job has no hook between
+checkout and check. `check` therefore uses the action plus the plain CLI, which
+is the same work with the steps in the order that works.
 
 The setup action installs `reqmd`, `reqmd-code` and `reqmd-import` together:
 they are one pipeline, they ship in one release, one `SHA256SUMS.txt` carries
@@ -348,28 +407,43 @@ verified against the release's own `SHA256SUMS.txt`, which is transport and
 asset integrity, not a supply-chain guarantee against a compromised release
 host.
 
-`--filter` is a `check.yml` input, so a model-specific gate can use the reusable
-workflow. `--disjoint-check` is the one flag the reusable surface does not
-expose, and that is why `variants` uses the setup action and calls the CLI — the
-documented escape hatch for a flag the shipped workflows do not cover.
-
-The gate owns its checkout and installs the checksum-verified release binaries.
-`pr-report` never checks out: it runs in the job that owns the worktree (the
-only place a freshly generated CTRF file exists), so that job runs the harness
-itself first. On a fork pull request the token is read-only: the action detects
-that and writes the report to the job step summary instead of the PR.
+`pr-report` never checks out: it runs in the job that owns the worktree, which
+is the only place a freshly written CTRF file exists, so `report` runs the
+harness itself first. Its `baseline diff` compares the two git refs, and the
+generated layer is in neither of them, so the comment shows authored requirement
+changes only — which is the reviewable part. On a fork pull request the token is
+read-only: the action detects that and writes the report to the job step
+summary instead of the PR.
 
 To see it: push this repository to GitHub, open a pull request that edits a
-`reqmd` block or a `.c` file, and watch the comment appear.
+`reqmd` block or a `.c` file, and watch the comment appear. A `.c` edit changes
+what the gate sees without adding one generated line to the diff — the comment
+stays readable, and the job still has to re-render to prove the tree is valid.
 
 ### Publishing the tree
 
-`.github/workflows/pages.yml` calls the shipped `workflows/pages.yml`, at the
-same `@v0.5-alpha` tag, on push to `main` and on manual dispatch, and publishes
-the HTML export. It needs Settings → Pages → Source = "GitHub Actions" first,
-and it does not pass `--results`, so the published pages carry no verdict chips
-— add a job using the setup action and `reqmd export html requirements
---results reviews -o _site` if you want them.
+`.github/workflows/pages.yml` publishes the export on push to `main` and on
+manual dispatch. It is written out by hand for the same reason `check.yml` is
+not used: the shipped `workflows/pages.yml` owns its checkout and cannot run the
+render first — and it has no `results:` input either, so a site it publishes
+would carry no verdict chips.
+
+The build job therefore renders the layer, runs the bench harness, and exports
+with both `--results` paths:
+
+```sh
+reqmd export html requirements \
+  --results reviews \
+  --results test-results/bench-tests.ctrf.json -o _site
+```
+
+That is what puts the generated code requirement pages in the site and a `pass`
+chip on every verified requirement card. Both inputs exist only in that job —
+`test-results/` is gitignored and `code/` is rendered two steps earlier — so the
+site is a snapshot of the tree as it is on `main`, not of a committed report
+that could have aged. The deploy job never runs on a pull request, and never
+cancels an in-flight deployment: replacing a live deploy is worse than waiting
+for it. Settings → Pages → Source = "GitHub Actions" is still a prerequisite.
 
 ## What this demo deliberately leaves out
 

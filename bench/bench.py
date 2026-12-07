@@ -7,8 +7,8 @@ version the run was produced against (`TST-001~1`).
 
 shortcut: the measurements below are constants, not a rig. Replace `cases` with
 real instrument output (and keep the ids/pins) when there is hardware; the rest
-of this script stays as it is. The fixed epoch keeps the output byte-identical
-between runs so a stale committed report shows up as a diff instead of churn.
+of this script stays as it is. The fixed epoch keeps two runs byte-identical, so
+the report is a build artifact that never churns on its own.
 """
 
 import argparse
