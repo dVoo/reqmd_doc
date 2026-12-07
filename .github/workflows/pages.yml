@@ -1,0 +1,34 @@
+# Publish the HTML export to GitHub Pages with the shipped reusable workflow.
+#
+# It builds (checkout, install, `reqmd export html`) and deploys in two jobs,
+# owns its own checkout, and skips the deploy on pull requests.
+#
+# The shipped workflow does not pass `--results`, so the published pages carry
+# no verdict chips. To publish verdicts too, replace the `uses:` below with a
+# job that installs via `dVoo/reqmd/.github/actions/setup` and runs
+# `reqmd export html requirements --results reviews -o _site`.
+#
+# Prerequisite: Settings → Pages → Source = "GitHub Actions".
+
+name: Docs
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pages:
+    uses: dVoo/reqmd/.github/workflows/pages.yml@v0.5-alpha
+    # The caller grants everything the called workflow's jobs declare; a callee
+    # can never use more than this.
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    with:
+      dir: requirements
+      output: _site

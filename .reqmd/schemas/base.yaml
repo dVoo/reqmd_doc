@@ -1,0 +1,33 @@
+# Shared requirement attributes, composed by every document schema under
+# requirements/ with
+#
+#   allOf:
+#     - $ref: ../../.reqmd/schemas/base.yaml
+#
+# This is a shared definition, not a document: it carries no x-reqmd block, it
+# never redeclares a built-in attribute (trace, status, version, …), and it does
+# not set additionalProperties: false — inside an allOf branch that keyword only
+# sees the branch's own properties and would reject every attribute the leaf
+# declares. Each leaf closes its own object with unevaluatedProperties: false.
+
+$schema: "https://json-schema.org/draft/2020-12/schema"
+title: "Web Shooter Requirement — shared attributes"
+type: object
+required: [owner]
+properties:
+  owner:
+    type: string
+    description: "Team or person accountable for the requirement"
+  verify:
+    type: string
+    enum: [Test, Review, Inspection, Analysis, Demonstration]
+    description: "Planned verification method"
+  variant:
+    type: array
+    items:
+      type: string
+      enum: [Mark I, Mark II]
+    description: >-
+      Shooter models this requirement applies to. Absent means all of them.
+      `reqmd check --disjoint-check variant` rejects a trace link whose two
+      ends name no model in common.

@@ -1,0 +1,17 @@
+x-reqmd:
+  level: system-requirements
+  document-id: system
+  id-prefix: SYS-
+  requires-trace-from: [software, tests]
+  upstream:
+    sources:
+      - ../01-stakeholder/
+
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "web-shooter-system-requirements"
+title: "Web Shooter System Requirements"
+type: object
+allOf:
+  - $ref: ../../.reqmd/schemas/base.yaml
+required: [verify]
+unevaluatedProperties: false

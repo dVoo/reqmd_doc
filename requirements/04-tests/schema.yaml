@@ -1,0 +1,24 @@
+x-reqmd:
+  level: test-specs
+  document-id: tests
+  id-prefix: TST-
+  requires-trace-from: []
+  mandatory-disposition: true
+  upstream:
+    sources:
+      - ../02-system/
+      - ../03-software/
+
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "web-shooter-verification-measures"
+title: "Verification Measures"
+type: object
+allOf:
+  - $ref: ../../.reqmd/schemas/base.yaml
+required: [verify, measure-type]
+properties:
+  measure-type:
+    type: string
+    enum: [bench-test, integration-test, inspection, review, demonstration]
+    description: "The kind of measure that carries out the method"
+unevaluatedProperties: false

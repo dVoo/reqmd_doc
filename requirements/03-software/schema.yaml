@@ -1,0 +1,17 @@
+x-reqmd:
+  level: software-requirements
+  document-id: software
+  id-prefix: SW-
+  requires-trace-from: [tests, imported-requirements]
+  upstream:
+    sources:
+      - ../02-system/
+
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "web-shooter-software-requirements"
+title: "Web Shooter Software Requirements"
+type: object
+allOf:
+  - $ref: ../../.reqmd/schemas/base.yaml
+required: [verify]
+unevaluatedProperties: false

@@ -1,0 +1,19 @@
+x-reqmd:
+  level: stakeholder-needs
+  document-id: stakeholder
+  id-prefix: STK-
+  requires-trace-from: [system]
+
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "web-shooter-stakeholder-needs"
+title: "Web Shooter Stakeholder Needs"
+type: object
+allOf:
+  - $ref: ../../.reqmd/schemas/base.yaml
+required: [priority]
+properties:
+  priority:
+    type: string
+    enum: [Low, Medium, High, Critical]
+    description: "How badly the wearer needs this; drives priority downstream"
+unevaluatedProperties: false

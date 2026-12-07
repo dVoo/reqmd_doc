@@ -1,0 +1,26 @@
+x-reqmd:
+  level: verify-results
+  document-id: reviews
+  id-prefix: VR-
+
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "web-shooter-manual-results"
+title: "Manual Verification Results"
+type: object
+required: [x-reqmd.outcome, x-reqmd.verifier, x-reqmd.verified-at]
+properties:
+  x-reqmd.outcome:
+    type: string
+    enum: [pass, fail, skipped, inconclusive]
+    description: "Verdict for this review, inspection, or demonstration"
+  x-reqmd.verifier:
+    type: string
+    description: "Person who carried out the verification"
+  x-reqmd.evidence:
+    type: string
+    description: "Path to the review minutes, inspection record, or report"
+  x-reqmd.verified-at:
+    type: string
+    format: date-time
+    description: "RFC 3339 date-time; a bare YYYY-MM-DD means midnight UTC"
+additionalProperties: false
