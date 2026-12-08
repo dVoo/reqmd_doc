@@ -272,7 +272,7 @@ root, renders the bundle with `reqmd-import`, and leaves the generated
 documents exactly where the `reqmd check` that follows reads them.
 
 ```yaml
-- uses: dVoo/reqmd/.github/actions/code-proxies@v0.5.2-alpha
+- uses: dVoo/reqmd/.github/actions/code-proxies@v0.5.3-alpha
   with:
     src: firmware
     out: requirements/03-software/code
@@ -370,7 +370,7 @@ the only way they survive.
 `.github/workflows/requirements.yml` has four jobs, each one shape of the
 shipped reqmd surface. All four start from the authored tree, render the code
 layer, and then ask a different question; every reqmd block is pinned to the
-same release tag, `@v0.5.2-alpha` — no commits, no branches.
+same release tag, `@v0.5.3-alpha` — no commits, no branches.
 
 | Job | Shape | What it proves |
 | --- | --- | --- |
@@ -420,10 +420,20 @@ To see it: push this repository to GitHub, open a pull request that edits a
 what the gate sees without adding one generated line to the diff — the comment
 stays readable, and the job still has to re-render to prove the tree is valid.
 
+What the comment shows, top to bottom: the verdict as a heading and a coloured
+alert (red for a failed gate, amber for a pass that carries warnings, nothing on
+a clean pass) with the counts, and no zero counters; findings grouped by check
+code, each requirement linked to its heading line, plus a one-line
+`reqmd repin` next step when version pins went stale; a requirement table
+grouped per changed document, with attribute deltas and a `body (+A/-R)` /
+`rationale (+A/-R)` marker; a **Description changes** section whose prose diffs
+are fenced as `diff`, so GitHub paints removals red and additions green; and
+schema changes listed once per distinct change, with an enum delta as `added
+"tbd"` rather than a truncated before/after pair.
+
 The semantic diff covers a requirement's prose as well as its data: a changed
-body or `*Rationale:*` makes the requirement `modified` and renders as a
-red/green line diff — in the CLI under `~ ID (modified)`, and in the PR comment
-as a fenced `diff` block in a **Description changes** section, so a reviewer
+body or `*Rationale:*` makes the requirement `modified` — in the CLI under
+`~ ID (modified)`, and in the comment as the diff block above — so a reviewer
 sees what a "shall" now says without opening the file. `bodyDiff` and
 `rationaleDiff` carry the same lines in `--json`.
 
