@@ -272,7 +272,7 @@ root, renders the bundle with `reqmd-import`, and leaves the generated
 documents exactly where the `reqmd check` that follows reads them.
 
 ```yaml
-- uses: dVoo/reqmd/.github/actions/code-proxies@v0.5-alpha
+- uses: dVoo/reqmd/.github/actions/code-proxies@v0.5.2-alpha
   with:
     src: firmware
     out: requirements/03-software/code
@@ -370,7 +370,7 @@ the only way they survive.
 `.github/workflows/requirements.yml` has four jobs, each one shape of the
 shipped reqmd surface. All four start from the authored tree, render the code
 layer, and then ask a different question; every reqmd block is pinned to the
-same release tag, `@v0.5-alpha` — no commits, no branches.
+same release tag, `@v0.5.2-alpha` — no commits, no branches.
 
 | Job | Shape | What it proves |
 | --- | --- | --- |
@@ -419,6 +419,13 @@ To see it: push this repository to GitHub, open a pull request that edits a
 `reqmd` block or a `.c` file, and watch the comment appear. A `.c` edit changes
 what the gate sees without adding one generated line to the diff — the comment
 stays readable, and the job still has to re-render to prove the tree is valid.
+
+The semantic diff covers a requirement's prose as well as its data: a changed
+body or `*Rationale:*` makes the requirement `modified` and renders as a
+red/green line diff — in the CLI under `~ ID (modified)`, and in the PR comment
+as a fenced `diff` block in a **Description changes** section, so a reviewer
+sees what a "shall" now says without opening the file. `bodyDiff` and
+`rationaleDiff` carry the same lines in `--json`.
 
 ### Publishing the tree
 

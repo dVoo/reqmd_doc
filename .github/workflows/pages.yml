@@ -36,7 +36,7 @@ jobs:
 
       # Renders requirements/03-software/code from firmware/ (gitignored, so it
       # does not exist in the clone) and leaves the three binaries on PATH.
-      - uses: dVoo/reqmd/.github/actions/code-proxies@v0.5-alpha
+      - uses: dVoo/reqmd/.github/actions/code-proxies@v0.5.2-alpha
         with:
           src: firmware
           out: requirements/03-software/code
