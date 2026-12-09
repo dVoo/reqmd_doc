@@ -20,7 +20,7 @@ properties:
     description: "Team or person accountable for the requirement"
   verify:
     type: string
-    enum: [Test, Review, Inspection, Analysis, Demonstration]
+    enum: [Test, Review, Inspection, Analysis, Demonstration, tbd]
     description: "Planned verification method"
   variant:
     type: array
