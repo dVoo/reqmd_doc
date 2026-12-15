@@ -3,7 +3,7 @@
 
 `reqmd check --results <file>` reads CTRF `results.tests[]`; each test binds to
 a verification measure through `extra.x-reqmd.id`, which may carry the measure
-version the run was produced against (`TST-001~1`).
+version the run was produced against (`SYT-001~1`).
 
 shortcut: the measurements below are constants, not a rig. Replace `cases` with
 real instrument output (and keep the ids/pins) when there is hardware; the rest
@@ -16,7 +16,7 @@ import json
 import os
 import sys
 
-# Fixed so two runs produce identical bytes: reqmd orders results by `stop`.
+# Fixed so two runs produce identical bytes: reqmd keeps the latest `stop` per measure.
 BENCH_EPOCH_MS = 1793836800000
 STEP_MS = 24000
 
@@ -33,56 +33,82 @@ def case(name, measure, passed, duration_ms, measured):
 def cases():
     # Every threshold here mirrors a requirement; a limit that moves in the
     # spec must move here too, which is the point of the pin in the measure id.
-    # Each case checks the system number and the firmware tolerance it traces to.
-    # Retraction is measured twice per model: the lowest line speed against the
-    # system floor (SYS-003 / SYS-006) and the speed held after the ramp against
-    # the firmware hold band (SW-003 / SW-005), so the floor check can fail on
-    # its own and so can the hold check.
+    # The system cases assert what the assembled shooter does end to end; the
+    # software cases assert the firmware's own numbers on the rig. No case
+    # asserts across the two levels: that separation is what the two documents
+    # these ids pin are for.
     deploy_ms, hold_bar, loop_ms, cold_ms = 238.0, 40.4, 8.0, 172.0
     hold_s = 60.4
     mark1_line_mps, mark1_hold_mps, ramp_ms = 4.3, 4.6, 118.0
     mark2_line_mps, mark2_hold_mps = 5.55, 5.6
     mark2_ramp_ms, mark2_10m_s = 148.0, 1.94
-    clamp_kg, release_ms = 45.6, 4.2
+    clamp_kg, sys_release_ms = 45.6, 4.2
+    cap_min_kg, cap_max_kg = 42.6, 47.4
+    fw_release_ms = 3.6
     return [
         case(
             "deployment_timing_40m",
-            "TST-001~1",
-            deploy_ms <= 250.0
-            and 38.0 <= hold_bar <= 42.0
-            and loop_ms <= 10.0
-            and cold_ms <= 180.0,
+            "SYT-001~1",
+            deploy_ms <= 250.0,
             96000,
-            f"{deploy_ms} ms, {hold_bar} bar, {loop_ms} ms loop, {cold_ms} ms cold start",
+            f"{deploy_ms} ms",
         ),
-        case("static_load_hold", "TST-002~1", hold_s >= 60.0, 82500, f"{hold_s} s"),
+        case("static_load_hold", "SYT-002~1", hold_s >= 60.0, 82500, f"{hold_s} s"),
         case(
             "retraction_under_load",
-            "TST-003~1",
-            mark1_line_mps >= 4.0
-            and abs(mark1_hold_mps - 4.5) <= 0.2
-            and ramp_ms <= 120.0,
+            "SYT-003~1",
+            mark1_line_mps >= 4.0,
             61400,
-            f"line min {mark1_line_mps} m/s, hold {mark1_hold_mps} m/s "
-            f"at {ramp_ms} ms",
+            f"line min {mark1_line_mps} m/s",
         ),
         case(
             "mark2_retraction_under_load",
-            "TST-007~1",
-            mark2_line_mps >= 5.5
-            and abs(mark2_hold_mps - 5.5) <= 0.2
-            and mark2_ramp_ms <= 150.0
-            and mark2_10m_s <= 2.0,
+            "SYT-007~1",
+            mark2_line_mps >= 5.5 and mark2_10m_s <= 2.0,
             58200,
-            f"line min {mark2_line_mps} m/s, hold {mark2_hold_mps} m/s "
-            f"at {mark2_ramp_ms} ms, 10 m in {mark2_10m_s} s",
+            f"line min {mark2_line_mps} m/s, 10 m in {mark2_10m_s} s",
         ),
         case(
             "tension_clamp_and_cut_release",
-            "TST-009~1",
-            42.0 <= clamp_kg <= 48.0 and release_ms <= 5.0,
+            "SYT-009~1",
+            42.0 <= clamp_kg <= 48.0 and sys_release_ms <= 5.0,
             24800,
-            f"{clamp_kg} kg held, released in {release_ms} ms",
+            f"{clamp_kg} kg held, released in {sys_release_ms} ms",
+        ),
+        case(
+            "regulator_loop_response",
+            "SWT-001~1",
+            38.0 <= hold_bar <= 42.0 and loop_ms <= 10.0 and cold_ms <= 180.0,
+            42000,
+            f"{hold_bar} bar, {loop_ms} ms loop, {cold_ms} ms cold start",
+        ),
+        case(
+            "clamp_force_cap",
+            "SWT-002~1",
+            cap_min_kg >= 42.0 and cap_max_kg <= 48.0,
+            31000,
+            f"commanded {cap_min_kg}-{cap_max_kg} kg over a 0-60 kg sweep",
+        ),
+        case(
+            "mark1_retraction_profile",
+            "SWT-003~1",
+            abs(mark1_hold_mps - 4.5) <= 0.2 and ramp_ms <= 120.0,
+            44000,
+            f"{mark1_hold_mps} m/s held at {ramp_ms} ms",
+        ),
+        case(
+            "mark2_retraction_profile",
+            "SWT-005~1",
+            abs(mark2_hold_mps - 5.5) <= 0.2 and mark2_ramp_ms <= 150.0,
+            49000,
+            f"{mark2_hold_mps} m/s held at {mark2_ramp_ms} ms",
+        ),
+        case(
+            "cut_release_latency",
+            "SWT-006~1",
+            fw_release_ms <= 5.0,
+            12000,
+            f"released in {fw_release_ms} ms",
         ),
     ]
 

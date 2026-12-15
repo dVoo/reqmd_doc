@@ -1,7 +1,7 @@
 #!/bin/sh
-# Render the code-proxy layer from firmware/ — the local equivalent of the
-# shipped `code-proxies` GitHub action. The layer is not committed (see
-# .gitignore); every check that expects it must render it first.
+# Render the code-proxy layer from firmware/. The layer is not committed (see
+# .gitignore); every check that expects it must render it first. CI runs this
+# same script after the shipped setup action installs the three binaries.
 #
 # Usage: scripts/import-code.sh [out-dir]     (default: the committed tree)
 set -eu
@@ -20,9 +20,14 @@ bundle="$(mktemp "${TMPDIR:-/tmp}/reqmd-code-bundle.XXXXXX")"
 trap 'rm -f "$bundle"' EXIT
 trap 'exit 130' INT TERM
 
-reqmd-code firmware --id-prefix CODE- -o "$bundle"
+# The generated package documents trace to software requirements, so their
+# x-reqmd.upstream must name the software document (reqmd-check rejects a
+# cross-document trace outside upstream as undeclared-upstream). The umbrella
+# root document never receives these tokens and stays a strict top boundary.
+reqmd-code firmware --id-prefix CODE- --upstream software -o "$bundle"
 reqmd-import "$bundle" -o "$out"
 
 # reqmd-import never deletes: a source package that disappeared leaves its old
-# page behind. The CI drift check catches it; locally, remove it by hand.
+# page behind. In CI the clone starts without the generated directory, so no
+# stale page survives there; locally, remove the package directory by hand.
 echo "code proxies regenerated in $out" >&2

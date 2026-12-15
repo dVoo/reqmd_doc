@@ -1,17 +1,14 @@
 x-reqmd:
-  level: test-specs
-  document-id: tests
-  id-prefix: TST-
+  type: system-tests
+  document-id: system-verification
+  id-prefix: SYT-
   requires-trace-from: []
   mandatory-disposition: true
-  upstream:
-    sources:
-      - ../02-system/
-      - ../03-software/
+  upstream: [system]
 
 $schema: "https://json-schema.org/draft/2020-12/schema"
-$id: "web-shooter-verification-measures"
-title: "Verification Measures"
+$id: "web-shooter-system-verification"
+title: "System Verification Measures"
 type: object
 allOf:
   - $ref: ../../.reqmd/schemas/base.yaml

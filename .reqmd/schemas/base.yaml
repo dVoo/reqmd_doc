@@ -29,5 +29,5 @@ properties:
       enum: [Mark I, Mark II]
     description: >-
       Shooter models this requirement applies to. Absent means all of them.
-      `reqmd check --disjoint-check variant` rejects a trace link whose two
+      `reqmd check <root> --disjoint-check variant` rejects a trace link whose two
       ends name no model in common.

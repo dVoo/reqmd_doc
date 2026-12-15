@@ -1,6 +1,6 @@
 # Failsafe review minutes — 2026-10-21
 
-Reviewer: G. Stacy. Measure: TST-006. Verdict: pass.
+Reviewer: G. Stacy. Measures: SYT-006, SWT-004. Verdict: pass.
 
 Scope: SW-001 regulator loop, SW-004 pressure interlock, blocked-nozzle fault tree.
 

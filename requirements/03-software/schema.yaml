@@ -1,11 +1,9 @@
 x-reqmd:
-  level: software-requirements
+  type: software-requirements
   document-id: software
   id-prefix: SW-
-  requires-trace-from: [tests, imported-requirements]
-  upstream:
-    sources:
-      - ../02-system/
+  requires-trace-from: [software-tests, imported-requirements]
+  upstream: [system]
 
 $schema: "https://json-schema.org/draft/2020-12/schema"
 $id: "web-shooter-software-requirements"

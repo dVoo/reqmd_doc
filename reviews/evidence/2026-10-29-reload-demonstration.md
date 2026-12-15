@@ -1,6 +1,6 @@
 # Reload demonstration record — 2026-10-29
 
-Verifier: M. Parker. Measure: TST-005. Verdict: pass.
+Verifier: M. Parker. Measure: SYT-005. Verdict: pass.
 
 Rig: RM-3 moving platform, 3 m/s lateral. Cartridge: standard, 6-shot.
 

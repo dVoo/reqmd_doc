@@ -2,9 +2,8 @@
 //
 // Doc comments here carry `reqmd:trace` directives, so reqmd-code links each
 // symbol to the software requirement that specifies it. The proxy pages under
-// requirements/03-software/code/ are built at run time from this source
-// (scripts/import-code.sh locally, the code-proxies action in CI); nothing
-// generated is committed.
+// requirements/03-software/code/ are built at run time from this source by
+// scripts/import-code.sh; nothing generated is committed.
 
 #include <stdint.h>
 
@@ -46,9 +45,9 @@ void regulator_fail_closed(regulator_t *r)
 }
 
 // reqmd:trace SW-004
-// Over-pressure trip: above the 55 bar limit, close the valve and latch the
-// fault. The 100 ms stuck-sensor timeout SW-004 also requires is not
-// implemented here; this body only checks pressure.
+// Over-pressure trip: above the 55 bar limit, calls regulator_fail_closed.
+// The 100 ms stuck-sensor timeout SW-004 also requires is not implemented
+// here; this body only checks pressure.
 void regulator_watchdog(regulator_t *r, uint32_t now_ms)
 {
     (void)now_ms;

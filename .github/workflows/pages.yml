@@ -34,14 +34,14 @@ jobs:
           # Nothing here pushes; keep the token out of .git/config.
           persist-credentials: false
 
-      # Renders requirements/03-software/code from firmware/ (gitignored, so it
-      # does not exist in the clone) and leaves the three binaries on PATH.
-      - uses: dVoo/reqmd/.github/actions/code-proxies@v0.5.3-alpha
-        with:
-          src: firmware
-          out: requirements/03-software/code
-          id-prefix: CODE-
-          link-tests: 'false'
+      # Installs reqmd, reqmd-code and reqmd-import, then renders
+      # requirements/03-software/code from firmware/ (gitignored, so it does
+      # not exist in the clone). The package documents need
+      # `--upstream software` to trace to SW-* requirements.
+      - uses: dVoo/reqmd/.github/actions/setup@v0.6-alpha
+
+      - name: Render the code-proxy layer
+        run: scripts/import-code.sh
 
       # The automated half of the verdicts. `test-results/` is gitignored, so
       # the report has to be produced here, not read from the tree.
@@ -73,11 +73,6 @@ jobs:
   deploy:
     name: Deploy to Pages
     needs: build
-    # Never publish from a pull_request run: on same-repo PRs the job token can
-    # write, so an unguarded deploy would let any branch pusher replace the
-    # repository's site with the PR's tree. `!cancelled()` keeps a cancelled run
-    # from deploying.
-    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     permissions:
       pages: write

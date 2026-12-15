@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #define TENSION_LIMIT_KG 45
+// SW-006's 5 ms deadline; not enforced by this stand-in.
 #define RELEASE_DEADLINE_MS 5
 
 // reqmd:trace SW-002

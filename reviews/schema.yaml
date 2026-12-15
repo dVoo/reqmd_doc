@@ -1,5 +1,5 @@
 x-reqmd:
-  level: verify-results
+  type: verify-results
   document-id: reviews
   id-prefix: VR-
 

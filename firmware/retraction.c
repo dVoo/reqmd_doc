@@ -12,7 +12,6 @@
 typedef struct {
     int32_t speed_mps_x100;
     uint16_t ramp_elapsed_ms;
-    int mark2;
 } retraction_t;
 
 // reqmd:trace SW-003

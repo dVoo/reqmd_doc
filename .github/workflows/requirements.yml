@@ -4,16 +4,20 @@
 # built at the start of every job that needs them, so a fresh clone holds only
 # authored requirements, schemas, firmware and review records.
 #
-#   check     code-proxies + CLI  — the validation gate
-#   variants  code-proxies + CLI  — one tree, two shooter models
-#   verdicts  code-proxies + CLI  — bench harness → CTRF → verdict checks
-#   report    code-proxies + pr-report action — sticky PR comment + diff
-#   pages     code-proxies + CLI  — HTML export with verdict chips
+#   check     setup + code render + CLI  — the validation gate
+#   variants  setup + code render + CLI  — one tree, two shooter models
+#   verdicts  setup + code render + CLI  — bench harness → CTRF → verdict checks
+#   report    setup + code render + pr-report action — sticky PR comment + diff
+#   pages     setup + code render + CLI  — HTML export with verdict chips
 #
 # The reusable `check.yml` is deliberately not used: a called workflow owns its
 # own checkout and runs `reqmd check` as its first tool, so it cannot render the
-# code layer first — upstream documents exactly this limit. Everything else is
-# a shipped block or the plain CLI, all pinned to the same release tag.
+# code layer first — upstream documents exactly this limit. The shipped
+# `code-proxies` action is not used either: the generated package documents
+# trace to software requirements, so they need `--upstream software`, which the
+# action does not expose; setup + `scripts/import-code.sh` runs the same two
+# tools in the same order with that token. Everything is pinned to the same
+# release tag.
 
 name: Requirements
 
@@ -26,8 +30,8 @@ permissions:
   contents: read
 
 jobs:
-  # The gate. `code-proxies` installs reqmd, reqmd-code and reqmd-import
-  # (through setup) and renders firmware/ into the tree, so the check that
+  # The gate. setup installs reqmd, reqmd-code and reqmd-import, and
+  # scripts/import-code.sh renders firmware/ into the tree, so the check that
   # follows sees the code layer; then plain `reqmd check --strict` decides the
   # job status with its own exit code (0 valid, 1 validation error, 2 parse).
   check:
@@ -37,19 +41,34 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: dVoo/reqmd/.github/actions/code-proxies@v0.5.3-alpha
-        with:
-          src: firmware
-          # Must stay named `code`: reqmd-import stamps the basename of its
-          # `-o` into the generated schemas as `imported-from:`. The directory
-          # is gitignored, so every job renders it fresh.
-          out: requirements/03-software/code
-          id-prefix: CODE-
-          # No C unit tests to link to, so say so instead of relying on it.
-          link-tests: 'false'
+      - uses: dVoo/reqmd/.github/actions/setup@v0.6-alpha
+
+      # setup installs reqmd, reqmd-code and reqmd-import; this renders
+      # firmware/ into requirements/03-software/code with `--upstream software`
+      # so the package documents may trace to SW-* requirements. Must stay named
+      # `code`: reqmd-import stamps the basename of its `-o` into the generated
+      # schemas as `imported-from:`. The directory is gitignored, so every job
+      # renders it fresh.
+      - name: Render the code-proxy layer
+        run: scripts/import-code.sh
 
       - name: Validate the tree
         run: reqmd check requirements --strict
+
+      # A system requirement is qualified at system level and a software
+      # requirement at software level. Nothing in the schemas stops a measure
+      # from reaching across — `requires-trace-from` constrains what a level
+      # receives, not where its own links go — so the rule becomes a filter the
+      # step fails on: it keeps only measures whose trace leaves their own
+      # level, and an empty result is the only passing one.
+      - name: Keep every measure on its own level
+        run: |
+          set -euo pipefail
+          sys='id startsWith "SYT-" and any(trace, {not (# matches "SYS-")})'
+          swt='id startsWith "SWT-" and any(trace, {not (# matches "SW-")})'
+          reqmd ls requirements --json --filter "($sys) or ($swt)" \
+            | jq -e '[.documents[].rows[]
+              | select(.kind == "req")] | length == 0' > /dev/null
 
   # Two shooter models, one tree. `--filter` selects the requirements that
   # apply to the model (an absent `variant` means "all models"), and
@@ -68,12 +87,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: dVoo/reqmd/.github/actions/code-proxies@v0.5.3-alpha
-        with:
-          src: firmware
-          out: requirements/03-software/code
-          id-prefix: CODE-
-          link-tests: 'false'
+      - uses: dVoo/reqmd/.github/actions/setup@v0.6-alpha
+
+      - name: Render the code-proxy layer
+        run: scripts/import-code.sh
 
       - name: Check the ${{ matrix.variant }} configuration
         env:
@@ -110,12 +127,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: dVoo/reqmd/.github/actions/code-proxies@v0.5.3-alpha
-        with:
-          src: firmware
-          out: requirements/03-software/code
-          id-prefix: CODE-
-          link-tests: 'false'
+      - uses: dVoo/reqmd/.github/actions/setup@v0.6-alpha
+
+      - name: Render the code-proxy layer
+        run: scripts/import-code.sh
 
       - name: Run the bench harness
         run: |
@@ -146,19 +161,17 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: dVoo/reqmd/.github/actions/code-proxies@v0.5.3-alpha
-        with:
-          src: firmware
-          out: requirements/03-software/code
-          id-prefix: CODE-
-          link-tests: 'false'
+      - uses: dVoo/reqmd/.github/actions/setup@v0.6-alpha
+
+      - name: Render the code-proxy layer
+        run: scripts/import-code.sh
 
       - name: Run the bench harness
         run: |
           set -euo pipefail
           python3 bench/bench.py -o test-results/bench-tests.ctrf.json
 
-      - uses: dVoo/reqmd/.github/actions/pr-report@v0.5.3-alpha
+      - uses: dVoo/reqmd/.github/actions/pr-report@v0.6-alpha
         with:
           dir: requirements
           strict: true

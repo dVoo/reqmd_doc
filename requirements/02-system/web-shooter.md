@@ -26,7 +26,7 @@ trigger, at ambient temperatures from -5 °C to 45 °C.
 
 *Rationale:* A target crossing at 15 m/s moves almost 4 m in 250 ms. Anything
 slower and the shot is a guess. Version 2 tightened the budget from 400 ms after
-the bench trials that became TST-001.
+the bench trials that became SYT-001.
 
 ### SYS-002: Attachment and static load hold
 
@@ -34,7 +34,7 @@ the bench trials that became TST-001.
 status: approved
 owner: Shooter Engineering
 verify: Test
-requires-trace-from: [tests]
+requires-trace-from: [system-tests]
 trace: [stakeholder/STK-GOAL-001]
 ```
 
@@ -69,7 +69,7 @@ job to keep off the wearer's shoulder.
 status: approved
 owner: Shooter Engineering
 verify: Inspection
-requires-trace-from: [tests]
+requires-trace-from: [system-tests]
 trace: [stakeholder/STK-GOAL-002]
 ```
 
@@ -83,7 +83,7 @@ Each shooter shall weigh no more than 1.2 kg loaded.
 status: approved
 owner: Shooter Engineering
 verify: Inspection
-requires-trace-from: [tests]
+requires-trace-from: [system-tests]
 trace: [stakeholder/STK-GOAL-002]
 ```
 
@@ -101,7 +101,7 @@ outline, and the number comes from the fabric, not from the mechanics.
 status: approved
 owner: Shooter Engineering
 verify: Demonstration
-requires-trace-from: [tests]
+requires-trace-from: [system-tests]
 trace: [stakeholder/STK-GOAL-003]
 ```
 
@@ -181,7 +181,7 @@ status: approved
 owner: Shooter Engineering
 verify: Inspection
 variant: [Mark I]
-requires-trace-from: [tests]
+requires-trace-from: [system-tests]
 trace: [stakeholder/STK-GOAL-004]
 ```
 

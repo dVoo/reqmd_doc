@@ -1,6 +1,6 @@
 # Relief valve inspection record — 2026-11-04
 
-Inspector: M. Parker. Measure: TST-008. Variant: Mark I. Verdict: pass.
+Inspector: M. Parker. Measure: SYT-008. Variant: Mark I. Verdict: pass.
 
 | Cycle | Dump time | Reseal | Tools used |
 | --- | --- | --- | --- |

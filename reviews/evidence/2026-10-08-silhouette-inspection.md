@@ -1,6 +1,6 @@
 # Silhouette inspection record — 2026-10-08
 
-Inspector: M. Parker. Measure: TST-004. Verdict: pass.
+Inspector: M. Parker. Measure: SYT-004. Verdict: pass.
 
 | Item | Limit | Left | Right |
 | --- | --- | --- | --- |
