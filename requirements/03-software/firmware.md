@@ -56,8 +56,9 @@ The firmware shall accelerate the Mark I retraction motor to 4.5 m/s in 120 ms
 and hold that speed within ± 0.2 m/s for the remainder of the retraction.
 
 *Rationale:* 4.5 m/s leaves margin over the 4 m/s system requirement for a line
-that is wet or carrying debris. This is the Mark I profile; the Mark II profile
-is SW-005, which also satisfies the SYS-003 floor.
+that is wet or carrying debris, and the Mark I bench measures 4.3 m/s line speed
+under load. This is the Mark I profile; the Mark II profile is SW-005, which also
+satisfies the SYS-003 floor.
 
 ## SW-004: Pressure failsafe interlock
 
