@@ -63,7 +63,6 @@ tools:
     trusted-users: ${{ vars.TRUSTED_USERS }}
 
 safe-outputs:
-  staged: true # Remove after Phase 6 dry-run succeeds
   create-pull-request:
     draft: true
     title-prefix: "[agent] "
