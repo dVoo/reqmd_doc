@@ -14,13 +14,15 @@ verified by human review rather than by a bench run.
 status: approved
 owner: Firmware
 verify: Test
-version: 3
+version: 4
 trace: [system/SYS-001~2]
 ```
 
 The regulator shall hold nozzle pressure at 40 bar ± 2 bar with a control loop
 period of 10 ms or less, reaching the target pressure from cold in 180 ms or
 less.
+
+The software shall be really fast!
 
 *Rationale:* Deployment time is a pressure problem before it is a mechanical
 one. Version 3 replaced the bang-bang controller with a PI loop after the review
